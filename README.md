@@ -68,6 +68,24 @@ java -jar target\coffee-shop-backend-1.0.0.jar
 
 The test suite is also runnable with the checked-in Maven wrapper; it does not require Docker.
 
+### Single-command alternative when Docker is not practical
+
+The Docker path below is preferred. When Docker is unavailable, the repository also provides one-command launchers that set Java 8 and invoke the checked-in Maven Wrapper:
+
+```bat
+start.cmd
+```
+
+```powershell
+.\start.cmd
+```
+
+```bash
+sh start.sh
+```
+
+`start.cmd` uses an already-set `JAVA_HOME`; if it is unset, it falls back to the local JDK path `C:\Program Files\Java\jdk1.8.0_201`. `start.sh` requires `JAVA_HOME` to point at a JDK 8 installation. These scripts compile and start the application with the Maven Wrapper, so the only prerequisite is JDK 8 (plus first-run network access for the Maven distribution and dependencies). Docker is not required.
+
 ## Docker
 
 Docker artifacts use a Java 8 JDK build stage and Java 8 JRE runtime image. The H2 database lives in a named volume.
@@ -244,7 +262,7 @@ This submission is for the **Backend Engineer — Senior** track and implements 
 | Automated tests | `src/test/java`, `src/test/resources`; **22 tests** |
 | Design note | [`docs/design.md`](docs/design.md) |
 | README and sample HTTP requests | this file |
-| Reproducible startup | Maven Wrapper, [Dockerfile](Dockerfile), [compose.yaml](compose.yaml) |
+| Reproducible startup | Maven Wrapper, [Dockerfile](Dockerfile), [compose.yaml](compose.yaml), [start.cmd](start.cmd), [start.sh](start.sh) |
 | Explicit assumptions and limitations | section below and the design note |
 | Third-party and AI-assisted development disclosure | section below |
 
@@ -263,6 +281,7 @@ This submission is for the **Backend Engineer — Senior** track and implements 
 
 ```text
 pom.xml, mvnw, mvnw.cmd        Maven build and wrapper
+start.cmd, start.sh            one-command local startup without Docker
 src/main/java/.../menu          catalogue, pricing inputs, atomic inventory
 src/main/java/.../ordering      order, payment, pricing, idempotency, receipts
 src/main/java/.../owner         paid-order queue endpoint
