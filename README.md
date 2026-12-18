@@ -232,6 +232,22 @@ Implemented operations:
 
 The final contract adds only a compatible 400 response to the owner queue for an unsupported `status`. Request and success schemas otherwise follow the supplied draft. The implementation also documents its idempotency replay semantics and terminal paid-state behavior in the parameter/payment descriptions.
 
+## Submission checklist
+
+This submission is for the **Backend Engineer — Senior** track and implements the assigned Order and Checkout slice.
+
+| Required item | Delivered artifact |
+| --- | --- |
+| Source code | `src/main/java`, `pom.xml`, Maven Wrapper |
+| OpenAPI contract used | [`docs/openapi.yaml`](docs/openapi.yaml) |
+| Database schema / migration | [`V1__init.sql`](src/main/resources/db/migration/V1__init.sql) |
+| Automated tests | `src/test/java`, `src/test/resources`; **22 tests** |
+| Design note | [`docs/design.md`](docs/design.md) |
+| README and sample HTTP requests | this file |
+| Reproducible startup | Maven Wrapper, [Dockerfile](Dockerfile), [compose.yaml](compose.yaml) |
+| Explicit assumptions and limitations | section below and the design note |
+| Third-party and AI-assisted development disclosure | section below |
+
 ## Assumptions and limitations
 
 - No customer or owner UI, menu/category administration, offer administration, daily report, refunds, cancellations, tipping, tax, BOM or multi-store support.
@@ -259,6 +275,24 @@ docs/design.md                  design decisions and limits
 Dockerfile, compose.yaml         Java 8 container startup
 ```
 
-## AI-assisted development disclosure
+## Third-party and AI-assisted development disclosure
 
-AI tools were used to draft the implementation, tests and documentation for this submission. The human candidate remains accountable for reviewing, verifying, and being able to explain every part of the code, test, design and operational decision before submitting or discussing it. The AI-generated material must not be treated as having been independently reviewed on the candidate's behalf.
+### Third-party components
+
+The implementation is composed with open-source runtime and test components resolved through Maven and Maven Central; no third-party application source code was copied into this repository. The main components are:
+
+- **Spring Boot 2.7.18 / Spring Framework 5.3 / Spring Security 5.7**: web layer, dependency injection, security and configuration.
+- **Spring Data JPA 2.7 / Hibernate ORM 5.6**: persistence mapping; **H2 2.1**: embedded transactional database; **Flyway 8.5**: schema migration.
+- **Jackson 2.13**: JSON serialization; **Apache Tomcat 9.0**: embedded servlet container.
+- **Actuator / Micrometer**: health endpoint and runtime diagnostics.
+- **JUnit 5, Mockito, AssertJ, Spring Security Test**: automated testing.
+- **Maven 3.9.16 (downloaded by the checked-in Maven Wrapper)**: build tooling.
+
+These components remain under their respective open-source licenses; they are not claimed as original work. The supplied assessment DOCX, `openapi-draft.yaml` and `reference_fixtures.json` are provided case materials used as inputs, not third-party implementation code. The service does not call an external payment gateway, SaaS API, identity provider or other runtime third-party service; payment is deterministically simulated as required by the exercise.
+
+### AI assistance
+
+- **AI tool used:** DeepSeek Harness AI coding agent (DeepSeek-V4.1-Flash model) in this working session.
+- **Scope of assistance:** generated and refined the Java implementation, Flyway schema/seed data, automated tests, Docker files and documentation; ran the JDK 8 Maven test suite and a local HTTP smoke verification.
+- **Human accountability:** the human candidate remains responsible for independently reviewing the generated code, tests and design, verifying the claims, and being able to explain every part before submission or the live discussion. AI-generated material has not been represented as having been independently reviewed on the candidate's behalf.
+- **No runtime AI:** the delivered service does not invoke an AI model or external AI service.

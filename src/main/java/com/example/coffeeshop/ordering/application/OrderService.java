@@ -56,13 +56,30 @@ public class OrderService {
         this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
+    /**
+     * 创建订单，并负责处理创建接口的幂等语义。
+     *
+     * <p>处理顺序：</p>
+     * <ol>
+     *     <li>校验幂等键、客户名和明细的基本结构；</li>
+     *     <li>生成规范化请求指纹。若该 key 已存在，则校验指纹并重放之前保存的响应；</li>
+     *     <li>在单个事务中校验商品和库存、计算价格快照、生成订单号、保存订单和幂等记录；</li>
+     *     <li>若并发请求同时使用同一 key，由数据库唯一约束决定胜出者；失败方回滚后读取并重放胜出方的响应。</li>
+     * </ol>
+     *
+     * @param request        客户端下单请求
+     * @param idempotencyKey 客户端生成的幂等键
+     * @return 新建订单响应，或同一幂等键对应的已保存响应
+     */
     public OrderResponse createOrder(CreateOrderRequest request, String idempotencyKey) {
+        // 先校验幂等键格式，确保后续查询和唯一约束使用合法的 key。
         idempotencyService.validateKey(idempotencyKey);
         String customerName = request.getCustomerName() == null ? "" : request.getCustomerName().trim();
         if (customerName.isEmpty() || request.getItems() == null || request.getItems().isEmpty()) {
             throw ApiException.badRequest(ErrorCodes.VALIDATION_ERROR, "Request validation failed.");
         }
 
+        // 规范化请求指纹用于区分"同一个 key + 同一个请求"和"同一个 key + 不同请求"。
         String requestHash = RequestFingerprint.createOrder(customerName, request.getItems());
         Optional<IdempotencyRecordEntity> existing =
                 idempotencyService.find(IdempotencyService.SCOPE_CREATE_ORDER, idempotencyKey);
@@ -71,9 +88,11 @@ public class OrderService {
         }
 
         try {
+            // 订单、订单明细和幂等记录必须在同一个事务中提交或回滚。
             return transactionTemplate.execute(status -> createInTransaction(request, customerName,
                     idempotencyKey, requestHash));
         } catch (DataIntegrityViolationException exception) {
+            // 并发情况下唯一约束可能让当前事务失败；如果已有胜出请求，则按幂等规则重放其结果。
             Optional<IdempotencyRecordEntity> winner =
                     idempotencyService.find(IdempotencyService.SCOPE_CREATE_ORDER, idempotencyKey);
             if (winner.isPresent()) {
@@ -83,6 +102,19 @@ public class OrderService {
         }
     }
 
+    /**
+     * 在调用方已开启的事务中完成订单创建。
+     *
+     * <p>该方法只校验当前库存，不预占库存；真正扣减库存发生在付款事务中。随后使用服务端当前价格和
+     * 有效组合优惠计算价格快照，分配订单号并保存订单及明细。最后把本次成功响应写入幂等记录。
+     * 任何校验失败或持久化异常都会使整个事务回滚，不会留下半个订单或孤立的幂等记录。</p>
+     *
+     * @param request        已通过入口基本校验的下单请求
+     * @param customerName   去除首尾空白后的客户名
+     * @param idempotencyKey 幂等键
+     * @param requestHash    规范化后的请求指纹
+     * @return 新建订单的响应
+     */
     private OrderResponse createInTransaction(CreateOrderRequest request, String customerName,
                                               String idempotencyKey, String requestHash) {
         Set<String> itemIds = new LinkedHashSet<String>();
@@ -143,6 +175,16 @@ public class OrderService {
         return response;
     }
 
+    /**
+     * 重放同一幂等键对应的成功响应。
+     *
+     * <p>先比较本次请求指纹与记录中的指纹：如果同一个 key 被用于不同请求，则抛出
+     * {@code 409 IDEMPOTENCY_KEY_REUSED}；否则反序列化并返回之前保存的订单响应，避免重复创建订单。</p>
+     *
+     * @param record      已存在的幂等记录
+     * @param requestHash 本次请求的规范化指纹
+     * @return 之前保存的订单响应
+     */
     private OrderResponse replay(IdempotencyRecordEntity record, String requestHash) {
         idempotencyService.assertSameRequest(record, requestHash);
         return idempotencyService.readResponse(record, OrderResponse.class);
