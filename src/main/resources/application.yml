@@ -1,0 +1,57 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: coffee-shop-backend
+  datasource:
+    url: jdbc:h2:file:./data/coffee;DB_CLOSE_ON_EXIT=FALSE;LOCK_TIMEOUT=10000
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 30000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  h2:
+    console:
+      enabled: false
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+  mvc:
+    throw-exception-if-no-handler-found: true
+  web:
+    resources:
+      add-mappings: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+coffeeshop:
+  currency: USD
+  owner:
+    username: ${OWNER_USERNAME:owner}
+    # BCrypt hash for the local demo password documented in README.md. Override in every shared environment.
+    password-hash: '${OWNER_PASSWORD_HASH:$2a$10$L6yGZKhZTverrjZLA8K2Z.W1lZ2zPAxZmliimcKj6JcL0/AYDxu0G}'
+
+logging:
+  level:
+    root: INFO
+    org.springframework.security: INFO

@@ -1,0 +1,23 @@
+name: coffee-shop-backend
+
+services:
+  coffee-shop:
+    build:
+      context: .
+    ports:
+      - "8080:8080"
+    environment:
+      OWNER_USERNAME: ${OWNER_USERNAME:-owner}
+      # For any shared environment, add OWNER_PASSWORD_HASH here or use a secret mount.
+      # The image falls back to the local demo hash in application.yml when unset.
+    volumes:
+      - coffee-data:/app/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/actuator/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 30s
+
+volumes:
+  coffee-data:
